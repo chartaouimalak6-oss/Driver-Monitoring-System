@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DriveSafe | Driver Monitoring System</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#10163a;--panel:#1a2255;--line:#2f3a7d;--text:#f4f6ff;--mute:#a7b0e0;
+--mint:#2ef2a6;--amber:#ffb82e;--red:#ff4d6d;--cyan:#38d5ff;--violet:#a97bff;--state:var(--cyan)}
+body[data-state=normal]{--state:var(--mint)}
+body[data-state=warning]{--state:var(--amber)}
+body[data-state=danger]{--state:var(--red)}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Barlow,sans-serif;background:radial-gradient(ellipse at 50% -20%,color-mix(in srgb,var(--state) 28%,transparent),transparent 60%),var(--bg);color:var(--text);min-height:100vh;overflow:auto}
+.wrap{width:1440px;height:900px;margin:auto;padding:18px}
+.dash{display:grid;gap:16px;grid-template-columns:640px 1fr 1fr;grid-template-rows:470px 246px}
+.wide{grid-column:span 2}
+.head{display:flex;align-items:center;gap:20px}.head>div{flex:1}
+h1,h2,.big,.logo{font-family:'Barlow Condensed',sans-serif}
+h1{font-size:18px;color:var(--mute);font-weight:600}
+h2{font-size:20px;margin-bottom:12px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+.logo{font-size:30px;font-weight:700}
+.logo b{color:var(--state)}
+nav{display:flex;flex-wrap:wrap;gap:4px;background:var(--panel);padding:4px;border-radius:30px}
+nav span{padding:7px 14px;border-radius:30px;color:var(--mute);font-size:13px}
+nav span:first-child{background:var(--state);color:var(--bg);font-weight:600}
+.live{display:flex;align-items:center;gap:8px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--state);animation:pulse 1.4s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--state)}100%{box-shadow:0 0 0 10px transparent}}
+.banner{display:flex;gap:14px;align-items:center;padding:14px 20px;border-radius:14px;margin-bottom:16px;background:var(--state);color:var(--bg);font-size:18px;font-weight:600}
+body[data-state=danger] .banner{animation:flash .8s infinite alternate}
+@keyframes flash{to{filter:brightness(1.35)}}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+.camera{position:relative;height:400px;border-radius:12px;overflow:hidden;background:#070a1f;border:2px solid var(--state)}
+.camera img{width:100%;height:100%;object-fit:contain;display:block}
+.camera::after{content:"";position:absolute;left:0;right:0;height:70px;background:linear-gradient(transparent,color-mix(in srgb,var(--state) 35%,transparent));animation:scan 3.5s linear infinite;pointer-events:none}
+@keyframes scan{from{top:-70px}to{top:100%}}
+.gauge{position:relative;text-align:center}
+.gauge svg{width:100%;max-width:270px}
+.gauge path{fill:none;stroke-width:18;stroke-linecap:round}
+#arc{stroke:var(--state);stroke-dasharray:100;stroke-dashoffset:100;transition:stroke-dashoffset .5s,stroke .3s}
+#risk-score{font-size:68px;font-weight:700;margin-top:-105px;line-height:1}
+#driver-status{font-size:30px;color:var(--state);margin-top:22px}
+.bar-row{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px}
+.big{font-size:30px;font-weight:700}
+.bar{height:10px;background:var(--line);border-radius:10px;overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;width:0;border-radius:10px;transition:width .5s}
+.row{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-bottom:1px solid var(--line);color:var(--mute)}
+.row:last-child{border:0}
+.row .big{font-size:24px;color:var(--text);text-align:right}
+.pose{width:140px;height:140px}
+#head-dot{transition:transform .4s;fill:var(--violet)}
+canvas{width:100%;height:135px;display:block}
+.key{display:flex;gap:16px;font-size:13px;margin-top:8px;color:var(--mute)}
+.key i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+footer{text-align:center;color:var(--mute);font-size:12px;padding:8px}
+@media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+.camera p{position:absolute;inset:0;display:none;place-content:center;color:var(--mute)}
+.camera.off img{display:none}.camera.off p{display:grid}
+</style>
+</head>
+<body data-state="idle">
+<div class="wrap">
+
+<header>
+  <div><div class="logo">Drive<b>Safe</b></div><h1>Driver Monitoring System</h1></div>
+  <nav aria-label="Main menu"><span>Dashboard</span><span>Live Monitoring</span><span>Analytics</span><span>Settings</span></nav>
+  <div class="live"><span class="dot"></span><span id="link">Connecting</span><span id="clock"></span></div>
+</header>
+
+<div class="banner" role="status">⚠ System alert: <span id="alert-message">Waiting for analysis...</span></div>
+
+<main class="dash">
+<div class="panel">
+    <h2>Driver camera, live</h2>
+    <div class="camera"><img src="{{ url_for('video_feed') }}" alt="Live driver camera" onerror="this.parentNode.classList.add('off')"><p>Camera feed unavailable. Start the Flask server.</p></div>
+  </div>
+<div class="panel">
+    <h2>Risk score</h2>
+    <div class="gauge">
+      <svg viewBox="0 0 220 125" aria-hidden="true">
+        <path d="M20 110A90 90 0 0 1 200 110" stroke="#2f3a7d"/>
+        <path id="arc" pathLength="100" d="M20 110A90 90 0 0 1 200 110"/>
+      </svg>
+      <div class="big" id="risk-score">--%</div>
+      <div class="big" id="driver-status">INITIALIZING</div>
+    </div>
+    <div class="bar-row"><span>Fatigue level</span><span class="big" id="fatigue-score">--%</span></div>
+    <div class="bar"><i id="fatigue-bar" style="background:var(--amber)"></i></div>
+    <div class="bar-row"><span>Distraction</span><span class="big" id="distraction-score">--%</span></div>
+    <div class="bar"><i id="distraction-bar" style="background:var(--violet)"></i></div>
+  </div>
+<div class="panel">
+    <h2>Eyes</h2>
+    <div class="row">Eye state<span class="big" id="eye-state">--</span></div>
+    <div class="row">EAR<span class="big" id="ear-value">--</span></div>
+    <div class="row">PERCLOS<span class="big" id="perclos-value">--%</span></div>
+    <h2 style="margin-top:22px">Detection</h2>
+    <div class="row">Face<span class="big" id="face-detection">--</span></div>
+    <div class="row">Phone<span class="big" id="phone-detection">--</span></div>
+  </div>
+<div class="panel wide">
+  <h2>Last 60 seconds</h2>
+  <canvas id="trend" aria-label="Risk, fatigue and distraction over time"></canvas>
+  <div class="key"><span><i style="background:var(--cyan)"></i>Risk</span><span><i style="background:var(--amber)"></i>Fatigue</span><span><i style="background:var(--violet)"></i>Distraction</span></div>
+</div>
+<div class="panel">
+    <h2>Head position</h2>
+    <div class="head"><svg class="pose" viewBox="-60 -60 120 120" aria-hidden="true">
+      <g fill="none" stroke="#2f3a7d" stroke-width="2"><circle r="55"/><circle r="28"/><path d="M-55 0H55M0-55V55"/></g>
+      <circle id="head-dot" r="10"/>
+    </svg><div>
+    <div class="row">Direction<span class="big" id="head-direction">--</span></div>
+    <div class="row">Yaw<span class="big" id="yaw-value">--°</span></div>
+    <div class="row">Pitch<span class="big" id="pitch-value">--°</span></div>
+  </div></div>
+  </div>
+</main>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, Number(v) || 0));
+const history = [];   // one sample every 500 ms
+
+function paint(id, text, color) {
+  $(id).textContent = text;
+  $(id).style.color = color ? `var(--${color})` : "";
+}
+
+function drawTrend() {
+  const c = $("trend"), w = c.clientWidth, h = c.clientHeight, g = c.getContext("2d");
+  c.width = w; c.height = h;
+  g.strokeStyle = "#2f3a7d";
+  [0.02, 0.5, 0.98].forEach(y => { g.beginPath(); g.moveTo(0, h * y); g.lineTo(w, h * y); g.stroke(); });
+  g.lineWidth = 3; g.lineJoin = "round";
+  ["#38d5ff", "#ffb82e", "#a97bff"].forEach((color, n) => {
+    g.strokeStyle = color; g.beginPath();
+    history.forEach((s, i) => {
+      const x = w - (history.length - 1 - i) * w / 119, y = h - 3 - s[n] / 100 * (h - 6);
+      i ? g.lineTo(x, y) : g.moveTo(x, y);
+    });
+    g.stroke();
+  });
+}
+
+async function updateDashboard() {
+  try {
+    const response = await Promise.race([
+      fetch("/metrics"),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 3000))
+    ]);
+    if (!response.ok) throw new Error("Metrics unavailable");
+    const d = await response.json();
+
+    document.body.dataset.state =
+      d.status === "NORMAL" ? "normal" :
+      d.status === "WARNING" ? "warning" :
+      d.status === "INITIALIZING" ? "idle" : "danger";
+    $("link").textContent = "System online";
+
+    $("driver-status").textContent = d.status;
+    $("risk-score").textContent = d.risk_score + "%";
+    $("arc").style.strokeDashoffset = 100 - clamp(d.risk_score, 0, 100);
+
+    $("fatigue-score").textContent = d.fatigue_score + "%";
+    $("fatigue-bar").style.width = clamp(d.fatigue_score, 0, 100) + "%";
+    $("distraction-score").textContent = d.distraction_score + "%";
+    $("distraction-bar").style.width = clamp(d.distraction_score, 0, 100) + "%";
+
+    $("ear-value").textContent = d.ear;
+    $("perclos-value").textContent = d.perclos + "%";
+    $("eye-state").textContent = d.eye_state;
+
+    $("yaw-value").textContent = d.yaw + "°";
+    $("pitch-value").textContent = d.pitch + "°";
+    $("head-direction").textContent = d.head_direction;
+    // If the dot moves the wrong way, flip the sign of yaw or pitch here
+    $("head-dot").style.transform =
+      `translate(${clamp(d.yaw, -45, 45)}px, ${clamp(-d.pitch, -45, 45)}px)`;
+
+    paint("phone-detection", d.phone_detected ? "DETECTED" : "NOT DETECTED", d.phone_detected ? "red" : "mint");
+    paint("face-detection", d.face ? "DETECTED" : "NOT DETECTED", d.face ? "mint" : "red");
+    $("alert-message").textContent = d.alert_message || d.status;
+
+    history.push([d.risk_score, d.fatigue_score, d.distraction_score].map(v => clamp(v, 0, 100)));
+    if (history.length > 120) history.shift();
+    drawTrend();
+  } catch (error) {
+    console.error("Dashboard update error:", error);
+    document.body.dataset.state = "idle";
+    $("link").textContent = "Signal lost";
+    $("alert-message").textContent = "No data from the system. Values shown may be out of date.";
+  }
+  setTimeout(updateDashboard, 500);
+}
+
+function fit() {
+  document.querySelector(".wrap").style.zoom = Math.min(innerWidth / 1440, innerHeight / 900);
+  drawTrend();
+}
+addEventListener("resize", fit);
+fit();
+
+setInterval(() => $("clock").textContent = new Date().toLocaleTimeString(), 1000);
+updateDashboard();
+</script>
+</body>
+</html>

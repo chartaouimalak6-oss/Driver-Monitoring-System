@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtual environment
+venv/
+.venv/
+
+# IDE
+.vscode/
+
+# Cache
+.pytest_cache/
+
+# Temporary files
+*.log
+.env
+
+# Video recordings
+*.mp4
+*.avi
